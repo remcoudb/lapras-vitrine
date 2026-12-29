@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mijn Lapras-vitrine</title>
+<meta name="theme-color" content="#0d2a3f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="bar">
+  <nav aria-label="Hoofdmenu">
+    <a href="#/vitrine">Vitrine</a>
+    <a href="#/map">Map</a>
+    <a href="#/collectie">Collectie</a>
+    <a href="#/wens">Verlanglijst</a>
+    <a href="#/instellingen">Instellingen</a>
+  </nav>
+  <div id="actions"></div>
+</header>
+<main id="view" tabindex="-1"></main>
+<div id="show" hidden role="button" tabindex="0" aria-label="Diavoorstelling, tik om te stoppen"></div>
+<div id="toast" role="status"></div>
+<script src="app.js"></script>
+</body>
+</html>
