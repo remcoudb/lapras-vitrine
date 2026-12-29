@@ -5,7 +5,7 @@ const GRADES = ['10', '9.5', '9', '8.5', '8', '7.5', '7', '6.5', '6', '5.5', '5'
 const PLACES = { vitrine: 'In de vitrine', map: 'In de map', opgeborgen: 'Opgeborgen', wens: 'Verlanglijst' };
 const FIELDS = ['name', 'type', 'place', 'shelf', 'set', 'year', 'lang', 'variant', 'state', 'grader', 'grade', 'cert', 'price', 'story'];
 // Komt mee met een online gekozen kaart, niet te bewerken in het formulier.
-const EXTRA = ['cardId', 'rarity', 'artist', 'sort'];
+const EXTRA = ['cardId', 'rarity', 'artist', 'sort', 'pos'];
 
 /* ---------- Opslag (IndexedDB, alleen op dit apparaat) ---------- */
 const dbReady = new Promise((ok, fail) => {
@@ -125,22 +125,105 @@ const wave = c => `<svg class="wave ${c}" viewBox="0 0 2400 60" preserveAspectRa
 /* ---------- Schermen ---------- */
 const actions = h => { $('#actions').innerHTML = h; };
 const byId = id => items.find(i => i.id === id);
-const shown = () => items.filter(i => i.place === 'vitrine');
+const posOf = i => i.pos == null || i.pos === '' ? Infinity : Number(i.pos);
+const shelfOf = i => i.shelf || 'Overige stukken';
+// Volgorde in de vitrine: plank, eigen indeling, en nieuwe stukken achteraan. items staat al op naam.
+const shown = () => items.filter(i => i.place === 'vitrine').sort((a, b) =>
+  shelfOf(a).localeCompare(shelfOf(b), 'nl', { numeric: true }) || (posOf(a) === posOf(b) ? 0 : posOf(a) - posOf(b)));
+let arranging = false;
 const empty = (t, p, b = '') => `<div class="empty"><h2>${t}</h2><p>${p}</p>${b}</div>`;
 
 function vitrine() {
   const list = shown();
-  actions(`<button class="btn" id="full">Volledig scherm</button>${list.length ? '<button class="btn main" id="play">Diavoorstelling</button>' : ''}`);
-  $('#full').onclick = toggleFull;
-  if (list.length) $('#play').onclick = startShow;
+  if (arranging) {
+    actions('<button class="btn main" id="done">Klaar</button>');
+    $('#done').onclick = () => { arranging = false; vitrine(); armIdle(); };
+  } else {
+    actions(`<button class="btn" id="full">Volledig scherm</button>${list.length ? '<button class="btn" id="arrange">Indelen</button><button class="btn main" id="play">Diavoorstelling</button>' : ''}`);
+    $('#full').onclick = toggleFull;
+    if (list.length) {
+      $('#play').onclick = startShow;
+      $('#arrange').onclick = () => { arranging = true; vitrine(); armIdle(); };
+    }
+  }
   const shelves = {};
-  list.forEach(i => { const k = i.shelf || 'Overige stukken'; (shelves[k] = shelves[k] || []).push(i); });
+  list.forEach(i => { const k = shelfOf(i); (shelves[k] = shelves[k] || []).push(i); });
   const names = Object.keys(shelves).sort((a, b) => a.localeCompare(b, 'nl', { numeric: true }));
-  view.innerHTML = `<div class="sea"><div><h1>Mijn Lapras-vitrine</h1><p>${list.length} ${list.length === 1 ? 'stuk' : 'stukken'} te zien. Tik op een Lapras voor het verhaal.</p></div>${wave('far')}<svg class="swim" viewBox="0 0 200 180" aria-hidden="true">${LAPRAS}</svg>${wave('near')}</div>` +
-    (list.length ? names.map(n => `<section class="shelf"><h2>${esc(n)}</h2><div class="row">${shelves[n].map(i =>
-      `<a class="piece" href="#/bekijk/${i.id}">${picture(i)}<div class="txt"><strong>${esc(i.name)}</strong><small>${esc(sub(i))}</small></div></a>`).join('')}</div></section>`).join('')
+  view.innerHTML = `<div class="sea"><div><h1>Mijn Lapras-vitrine</h1><p>${list.length} ${list.length === 1 ? 'stuk' : 'stukken'} te zien. ${arranging ? 'Sleep een stuk naar een andere plek of plank.' : 'Tik op een Lapras voor het verhaal.'}</p></div>${wave('far')}<svg class="swim" viewBox="0 0 200 180" aria-hidden="true">${LAPRAS}</svg>${wave('near')}</div>` +
+    (list.length ? names.map(n => `<section class="shelf"><h2>${esc(n)}</h2><div class="row" data-shelf="${esc(shelves[n][0].shelf || '')}">${shelves[n].map(i =>
+      `<a class="piece" data-id="${i.id}" draggable="false" href="#/bekijk/${i.id}">${picture(i)}<div class="txt"><strong>${esc(i.name)}</strong><small>${esc(sub(i))}</small></div></a>`).join('')}</div></section>`).join('')
       : empty('De vitrine is nog leeg', 'Voeg een Lapras toe en kies "In de vitrine" als plek.', '<div class="btns"><a class="btn" href="#/kaarten">Kaarten kiezen</a><a class="btn" href="#/nieuw">Zelf toevoegen</a></div>')) +
     `<div class="facts"><span><b>Lapras</b> is Pokémon nummer <b>131</b></span><span>Type <b>Water en IJs</b></span><span>Lengte <b>2,5 m</b></span><span>Gewicht <b>220 kg</b></span></div>`;
+  view.classList.toggle('arrange', arranging);
+  if (arranging) enableDrag();
+}
+
+/* Stukken verslepen, met vinger, muis of pijltjestoetsen */
+function enableDrag() {
+  const rows = [...view.querySelectorAll('.row')];
+  const save = guard(async () => {
+    const changed = [];
+    rows.forEach(row => [...row.children].forEach((el, n) => {
+      const i = byId(el.dataset.id);
+      if (i && (posOf(i) !== n || (i.shelf || '') !== row.dataset.shelf)) changed.push(Object.assign(i, { pos: n, shelf: row.dataset.shelf }));
+    }));
+    if (changed.length) await write(s => changed.forEach(i => s.put(i)));
+  });
+  view.querySelectorAll('.piece').forEach(el => {
+    el.onclick = e => e.preventDefault();
+    el.oncontextmenu = el.ondragstart = e => e.preventDefault();
+    el.onkeydown = e => {
+      const next = e.key === 'ArrowLeft' ? el.previousElementSibling : e.key === 'ArrowRight' ? el.nextElementSibling : null;
+      if (!next) return;
+      e.preventDefault();
+      if (e.key === 'ArrowLeft') next.before(el); else next.after(el);
+      el.focus(); save();
+    };
+    el.onpointerdown = e => { if (e.button === 0 && e.isPrimary) drag(e, el, rows, save); };
+  });
+}
+function drag(e, el, rows, save) {
+  const id = e.pointerId, box = el.getBoundingClientRect(), dx = e.clientX - box.left, dy = e.clientY - box.top;
+  let x = e.clientX, y = e.clientY, ghost = null, frame;
+  const place = () => {
+    ghost.style.transform = `translate(${x - dx}px,${y - dy}px) rotate(2deg)`;
+    const row = rows.reduce((best, r) => {
+      const b = r.getBoundingClientRect(), d = Math.max(b.top - y, y - b.bottom, 0);
+      return !best || d < best.d ? { r, d } : best;
+    }, null).r;
+    const next = [...row.children].find(c => c !== el && x < c.getBoundingClientRect().left + c.offsetWidth / 2) || null;
+    if (el.parentNode !== row || el.nextElementSibling !== next) row.insertBefore(el, next);
+    return row;
+  };
+  // Schuif mee als je bij de rand van het scherm of de plank komt
+  const tick = () => {
+    const row = place(), b = row.getBoundingClientRect();
+    if (y < 90) scrollBy(0, -12); else if (y > innerHeight - 90) scrollBy(0, 12);
+    if (x < b.left + 70) row.scrollLeft -= 12; else if (x > b.right - 70) row.scrollLeft += 12;
+    frame = requestAnimationFrame(tick);
+  };
+  const move = ev => {
+    if (ev.pointerId !== id) return;
+    x = ev.clientX; y = ev.clientY;
+    if (!ghost && Math.hypot(x - e.clientX, y - e.clientY) > 6) {
+      ghost = el.cloneNode(true);
+      ghost.classList.add('ghost'); ghost.setAttribute('aria-hidden', 'true');
+      document.body.append(ghost);
+      el.classList.add('lifted');
+      tick();
+    }
+  };
+  const end = ev => {
+    if (ev.pointerId !== id) return;
+    ['pointermove', 'pointerup', 'pointercancel'].forEach(t => view.removeEventListener(t, t === 'pointermove' ? move : end));
+    cancelAnimationFrame(frame);
+    if (ghost) { ghost.remove(); el.classList.remove('lifted'); save(); }
+  };
+  view.addEventListener('pointermove', move);
+  view.addEventListener('pointerup', end);
+  view.addEventListener('pointercancel', end);
+  // Op view, want het stuk zelf verhuist tijdens het slepen
+  view.setPointerCapture(id);
 }
 
 /* Map: bladen met negen vakjes, op volgorde van verschijnen */
@@ -420,6 +503,7 @@ function form(i, startPlace) {
     if (!draft.name) { f.elements.name.value = ''; return f.reportValidity(); }
     if (draft.type !== 'Kaart') ['variant', 'grader', 'grade', 'cert'].forEach(k => { draft[k] = ''; });
     if (!draft.grader) draft.grade = draft.cert = '';
+    if (draft.shelf !== (i.shelf || '') || draft.place !== i.place) delete draft.pos;
     delete draft.example;
     await write(s => s.put(draft)); await refresh();
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
@@ -533,7 +617,7 @@ const isDisplay = () => /^#\/(vitrine|map|bekijk)/.test(location.hash);
 function armIdle() {
   clearTimeout(idleTimer);
   const s = Number(pref('idle'));
-  if (s && isDisplay() && show.hidden) idleTimer = setTimeout(startShow, s * 1000);
+  if (s && isDisplay() && show.hidden && !arranging) idleTimer = setTimeout(startShow, s * 1000);
 }
 ['pointerdown', 'keydown', 'scroll'].forEach(e => addEventListener(e, armIdle, { passive: true, capture: true }));
 
@@ -569,6 +653,8 @@ function render() {
   const [, page, arg] = location.hash.split('/');
   const item = byId(arg);
   if (!show.hidden) { clearTimeout(slideTimer); show.hidden = true; document.body.classList.remove('showing'); }
+  arranging = false;
+  view.classList.remove('arrange');
   const dark = ['vitrine', 'map', 'bekijk'].includes(page);
   document.body.classList.toggle('dark', dark);
   if (page === 'vitrine') vitrine();
