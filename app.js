@@ -1,7 +1,7 @@
 'use strict';
 const TYPES = ['Kaart', 'Knuffel', 'Figuur', 'Overig'];
 const GRADERS = ['PSA', 'BGS', 'CGC', 'ACE', 'TAG', 'PCA', 'Anders'];
-const GRADES = ['10', '9.5', '9', '8.5', '8', '7.5', '7', '6.5', '6', '5.5', '5', '4', '3', '2', '1'];
+const GRADES = ['Pristine 10', 'Black Label 10', '10', '9.5', '9', '8.5', '8', '7.5', '7', '6.5', '6', '5.5', '5', '4', '3', '2', '1'];
 const PLACES = { vitrine: 'In de vitrine', map: 'In de map', opgeborgen: 'Opgeborgen', wens: 'Verlanglijst' };
 const FIELDS = ['name', 'type', 'place', 'shelf', 'set', 'year', 'lang', 'variant', 'state', 'grader', 'grade', 'cert', 'price', 'value', 'story'];
 // Komt mee met een online gekozen kaart, niet te bewerken in het formulier.
@@ -79,6 +79,7 @@ function photoUrl(i) {
 }
 // Graded kaart in een plastic houder. Bij een eigen foto staat de echte houder al op de foto.
 function slab(i) {
+  const special = (i.grade || '').split(' ').slice(0, -1).join(' '); // Pristine, Black Label
   const art = i.photo
     ? `<image href="${photoUrl(i)}" x="23" y="88" width="174" height="243" preserveAspectRatio="xMidYMid meet"/>`
     : `<rect x="23" y="88" width="174" height="243" rx="8" fill="#f7e9c6"/><rect x="33" y="112" width="154" height="112" rx="3" fill="#1d4f70"/><svg x="40" y="118" width="140" height="100" viewBox="0 0 200 180">${LAPRAS}</svg>`;
@@ -87,7 +88,8 @@ function slab(i) {
     <rect x="13" y="13" width="194" height="56" rx="4" fill="#f9f6ec"/><rect x="13" y="13" width="194" height="6" rx="2" fill="#4fa3d1"/>
     <g fill="#122a3a" font-family="Roboto,system-ui,sans-serif"><text x="21" y="36" font-size="12.500" font-weight="700">${esc(cut(i.name, 20))}</text>
     <text x="21" y="49" font-size="9">${esc(cut(i.set || '', 29))}</text><text x="21" y="61" font-size="9">${esc([i.grader === 'Anders' ? 'Graded' : i.grader, i.year].filter(Boolean).join('  '))}</text>
-    <text x="200" y="56" font-size="${i.grade ? 31 : 20}" font-weight="700" text-anchor="end">${esc(i.grade || '?')}</text></g>
+    <text x="200" y="${special ? 60 : 56}" font-size="${i.grade ? 31 : 20}" font-weight="700" text-anchor="end">${esc(i.grade ? i.grade.split(' ').pop() : '?')}</text>
+    ${special ? `<text x="200" y="33" font-size="8" font-weight="700" text-anchor="end">${esc(special.toUpperCase())}</text>` : ''}</g>
     <rect x="15" y="80" width="190" height="259" rx="9" fill="#0a2030" fill-opacity=".35" stroke="#e4f3fa" stroke-opacity=".4"/>${art}
     <path d="M12 6h54L10 150V16z" fill="#fff" fill-opacity=".1"/></svg>`;
 }
@@ -266,7 +268,8 @@ wide.addEventListener('change', () => { if (location.hash === '#/map') map(); })
 const API = 'https://api.tcgdex.net/v2/';
 const LANGS = { en: 'Engels', ja: 'Japans', de: 'Duits', fr: 'Frans', it: 'Italiaans', es: 'Spaans' };
 // Kaarten waarvan TCGdex geen plaatje heeft
-const SPARE = { 'sm7.5-21': 'sm75/21', 'swsh12.5gg-GG05': 'swsh12pt5gg/GG05', 'swsh4.5sv-SV110': 'swsh45sv/SV110', 'swsh4.5sv-SV111': 'swsh45sv/SV111', '2019sm-5': 'mcd19/5', '2022swsh-6': 'mcd22/6' };
+const SPARE = { 'sm7.5-21': 'sm75/21', 'swsh12.5gg-GG05': 'swsh12pt5gg/GG05', 'swsh4.5sv-SV110': 'swsh45sv/SV110', 'swsh4.5sv-SV111': 'swsh45sv/SV111', '2019sm-5': 'mcd19/5', '2022swsh-6': 'mcd22/6', 'mfb-31': '524056', 'CLB-008': '527994', 'CAL22-048': '283291', '7EL-031': '586503' };
+const shopImage = (n, big) => `https://tcgplayer-cdn.tcgplayer.com/product/${n}_${big ? 'in_1000x1000' : '200w'}.jpg`;
 const JA_SETS = { PMCG3: 'Mystery of the Fossils', VS1: 'Pokémon VS', E5: 'Mysterious Mountains', PCG5: 'Mirage Forest', SM1S: 'Collection Sun', SM6a: 'Dragon Storm', SM7a: 'Thunderclap Spark', SM9: 'Tag Bolt', SM11: 'Miracle Twin', S6H: 'Silver Lance', S9: 'Star Birth', S12a: 'VSTAR Universe', SV2a: 'Pokémon Card 151', SV3a: 'Raging Surf', SV7: 'Stellar Miracle', SV9a: 'Heat Wave Arena', MC: 'Start Deck 100 Battle Collection', M6a: '30th Celebration', 'M-P': 'Mega Promo' };
 // Japanse kaarten die niet in de lijst van TCGdex staan. Gegevens: pokemon-card.com en Bulbapedia.
 // id: [naam, set, nummer, datum, zeldzaamheid, illustrator]
@@ -304,18 +307,28 @@ const JA_EXTRA = {
   'CLL-008': ['Lapras', 'Pokémon Card Game Classic', '008/032', '2023', '', ''],
   'SVI-012': ['Lapras', 'Pokémon Card Game Battle Academy', '012/066', '2024-03-08', '', 'rika']
 };
+JA_EXTRA['SV2a-131PB'] = ['Lapras (Poké Ball)', 'Pokémon Card 151', '131/165', '2023-06-16', 'Uncommon', 'LINNE'];
+JA_EXTRA['SV2a-131MB'] = ['Lapras (Master Ball)', 'Pokémon Card 151', '131/165', '2023-06-16', 'Uncommon', 'LINNE'];
+// Engelse kaarten die ontbreken, met als laatste de set waar ze in de lijst achteraan komen
+const EN_EXTRA = {
+  'CAL22-048': ['Lapras (Holiday Calendar)', 'Sword & Shield', '048/202', '2022-09-01', 'Promo', 'Kazuma Koda', 'swsh10.5'],
+  'CLB-008': ['Lapras', 'Pokémon TCG Classic', '008/034', '2023-11-17', 'Classic Collection (Holo)', 'Suwama Chiaki', 'sv03.5'],
+  '7EL-031': ['Lapras (7-Eleven)', 'Stellar Crown', '031/142', '2024-09-11', 'Promo', 'rika', 'sv07']
+};
+const EXTRA_CARDS = { ja: JA_EXTRA, en: EN_EXTRA };
+const extraCard = (l, id) => EXTRA_CARDS[l] && EXTRA_CARDS[l][id];
 // Japanse plaatjes die wel bestaan maar niet in de lijst staan: met / = TCGdex, alleen cijfers = TCGplayer, anders Scrydex
 const JA_ART = {
   'S4a-031': 'S/S4a/031', 'S4a-032': 'S/S4a/032', 'S4a-311': 'S/S4a/311', 'S4a-312': 'S/S4a/312',
   'S1W-014': 'S/S1W/014', 'S1W-015': 'S/S1W/015', 'S1W-062': 'S/S1W/062', 'S1W-069': 'swsh1w_ja-69', 'S10b-023': 'S/S10b/023', 'S6H-018': 'S/S6H/018',
   'SM11-012': 'SM/SM11/012', 'SM1S-016': 'SM/SM1S/016', 'SM1S-061': 'SM/SM1S/061', 'SM1S-067': 'sm1s_ja-67', 'SM6a-017': 'SM/SM6a/017', 'SM7a-017': 'SM/SM7a/017', 'SM9-029': 'SM/SM9/029',
   'PMCG3-022': 'base3_ja-22', 'VS1-041': 'vs1_ja-41', 'VS1-057': 'vs1_ja-57', 'E5-029': 'ecard5_ja-29', 'PCG5-022': 'pcg5_ja-22', 'BW3b-015': 'bw3h_ja-15', 'BW9-013': 'bw9_ja-13', 'XY1b-018': 'xy1y_ja-18',
-  'L1a-021': 'l1hg_ja-21', 'VEND2-0': '617491', 'SIJ-0': '607953', 'MUD-001': '613997', 'DP4-0': '606848', 'DPtP-001': '609054', 'L-P-058': '608597', 'BKR-005': '604690', 'XYF-006': '605374', 'SMH-023': '599238', 'SMI-006': '596676', 'SMK-007': '596575', 'SML-016': '596497', 'SA-005': '596081', 'SGI-001': '593932', 'SI-086': '595621', 'SVD-022': '588907', 'CLL-008': '591882', 'SVI-012': '593374',
+  'SV2a-131PB': '566673', 'L1a-021': 'l1hg_ja-21', 'VEND2-0': '617491', 'SIJ-0': '607953', 'MUD-001': '613997', 'DP4-0': '606848', 'DPtP-001': '609054', 'L-P-058': '608597', 'BKR-005': '604690', 'XYF-006': '605374', 'SMH-023': '599238', 'SMI-006': '596676', 'SMK-007': '596575', 'SML-016': '596497', 'SA-005': '596081', 'SGI-001': '593932', 'SI-086': '595621', 'SVD-022': '588907', 'CLL-008': '591882', 'SVI-012': '593374',
   'MC-159': 'mc_ja-159', 'MC-160': 'mc_ja-160', 'M6a-011': 'm6a_ja-11', 'M6a-106': 'm6a_ja-106', 'M-P-002': 'mp_ja-2'
 };
 function jaArt(id, big) {
   const a = JA_ART[id];
-  if (/^\d+$/.test(a || '')) return `https://tcgplayer-cdn.tcgplayer.com/product/${a}_${big ? 'in_1000x1000' : '200w'}.jpg`;
+  if (/^\d+$/.test(a || '')) return shopImage(a, big);
   return !a ? '' : a.includes('/') ? `https://assets.tcgdex.net/ja/${a}/${big ? 'high' : 'low'}.webp` : `https://images.scrydex.com/pokemon/${a}/${big ? 'large' : 'small'}`;
 }
 const JA_DATES = { PMCG3: '1997-06-21', VS1: '2001-07-19', E5: '2002-10-04', PCG5: '2005-06-30', SM1S: '2016-12-09', SM6a: '2018-04-06', SM7a: '2018-08-03', SM9: '2018-12-07', SM11: '2019-05-31', S6H: '2021-04-23', S9: '2022-01-14', S12a: '2022-12-02', SV2a: '2023-06-16', SV3a: '2023-09-22', SV7: '2024-07-19', SV9a: '2025-03-14', 'M-P': '2025-07-28', MC: '2025-12-19', M6a: '2026-09-16' };
@@ -327,7 +340,7 @@ let lang = 'en', find = '';
 const getJson = async u => { const r = await fetch(API + u); if (!r.ok) throw new Error(u + ' ' + r.status); return r.json(); };
 const setOf = id => id.slice(0, id.lastIndexOf('-'));
 const imageUrl = (c, l, big) => c.image ? `${c.image}/${big ? 'high' : 'low'}.webp`
-  : l === 'ja' ? jaArt(c.id, big) : SPARE[c.id] ? `https://images.pokemontcg.io/${SPARE[c.id]}${big ? '_hires' : ''}.png` : '';
+  : l === 'ja' ? jaArt(c.id, big) : /^\d+$/.test(SPARE[c.id] || '') ? shopImage(SPARE[c.id], big) : SPARE[c.id] ? `https://images.pokemontcg.io/${SPARE[c.id]}${big ? '_hires' : ''}.png` : '';
 function cardName(n) {
   if (!/[\u3040-\u30ff]/.test(n)) return n;
   const kind = (n.match(/GX|ex|VMAX|V$/) || [''])[0];
@@ -340,9 +353,9 @@ async function loadList(l) {
   sets.forEach((s, n) => { pos[s.id] = { n, name: setName(l, s) }; });
   dex.concat(named).forEach(c => { all[c.id] = c; });
   // Pokémon Pocket (sets A1, B2a, P-A) is alleen digitaal
-  if (l === 'ja') Object.keys(JA_EXTRA).forEach(id => {
-    const [name, set, num, date] = JA_EXTRA[id];
-    if (!all[id]) all[id] = { id, name, localId: num.split('/')[0], set: { name: set, date } };
+  Object.keys(EXTRA_CARDS[l] || {}).forEach(id => {
+    const [name, set, num, date, , , after] = EXTRA_CARDS[l][id];
+    if (!all[id]) all[id] = { id, name, localId: num.split('/')[0], set: { name: set, date, n: after && pos[after] ? pos[after].n + .5 : 999 } };
   });
   return lists[l] = Object.values(all).filter(c => !/^([AB]\d|P-[AB]$)/.test(setOf(c.id)))
     .map(c => ({ ...c, name: cardName(c.name), set: c.set || pos[setOf(c.id)] || { n: 999, name: setOf(c.id) } }))
@@ -423,9 +436,9 @@ async function addCards(keys, to, progress) {
 async function fetchCard(key) {
   const l = key.slice(0, 2), id = key.slice(3);
   const blank = { id: newId(), type: 'Kaart', shelf: '', lang: LANGS[l], variant: '', state: '', grader: '', grade: '', cert: '', price: '', story: '', cardId: key };
-  if (l === 'ja' && JA_EXTRA[id]) {
-    const [name, set, num, date, rarity, artist] = JA_EXTRA[id];
-    return addPhoto({ ...blank, name, set: `${set} ${num}`.trim(), year: date.slice(0, 4), rarity, artist, sort: `${date}~${num.split('/')[0]}` }, jaArt(id, true));
+  if (extraCard(l, id)) {
+    const [name, set, num, date, rarity, artist] = extraCard(l, id);
+    return addPhoto({ ...blank, name, set: `${set} ${num}`.trim(), year: date.slice(0, 4), rarity, artist, sort: `${date}~${num.split('/')[0]}` }, imageUrl({ id }, l, true));
   }
   const c = await getJson(`${l}/cards/${encodeURIComponent(id)}`);
   const sk = l + '/sets/' + encodeURIComponent(c.set.id);
@@ -444,7 +457,7 @@ async function fillPhotos() {
   for (const { id, cardId } of items.filter(i => i.cardId && !i.photo && !i.bare)) {
     const l = cardId.slice(0, 2), cid = cardId.slice(3);
     try {
-      const src = imageUrl({ id: cid }, l, true) || (l === 'ja' && JA_EXTRA[cid] ? '' : imageUrl(await getJson(`${l}/cards/${encodeURIComponent(cid)}`), l, true));
+      const src = imageUrl({ id: cid }, l, true) || (extraCard(l, cid) ? '' : imageUrl(await getJson(`${l}/cards/${encodeURIComponent(cid)}`), l, true));
       if (!src) continue;
       const { photo } = await addPhoto({}, src), now = byId(id);
       if (!photo || !now || now.photo) continue;
