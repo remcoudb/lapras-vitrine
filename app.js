@@ -298,16 +298,18 @@ const JA_EXTRA = {
   'CLL-008': ['Lapras', 'Pokémon Card Game Classic', '008/032', '2023', '', ''],
   'SVI-012': ['Lapras', 'Pokémon Card Game Battle Academy', '012/066', '2024-03-08', '', 'rika']
 };
-// Japanse plaatjes die wel bestaan maar niet in de lijst staan: / = TCGdex, anders Scrydex
+// Japanse plaatjes die wel bestaan maar niet in de lijst staan: met / = TCGdex, alleen cijfers = TCGplayer, anders Scrydex
 const JA_ART = {
   'S4a-031': 'S/S4a/031', 'S4a-032': 'S/S4a/032', 'S4a-311': 'S/S4a/311', 'S4a-312': 'S/S4a/312',
   'S1W-014': 'S/S1W/014', 'S1W-015': 'S/S1W/015', 'S1W-062': 'S/S1W/062', 'S1W-069': 'swsh1w_ja-69', 'S10b-023': 'S/S10b/023', 'S6H-018': 'S/S6H/018',
   'SM11-012': 'SM/SM11/012', 'SM1S-016': 'SM/SM1S/016', 'SM1S-061': 'SM/SM1S/061', 'SM1S-067': 'sm1s_ja-67', 'SM6a-017': 'SM/SM6a/017', 'SM7a-017': 'SM/SM7a/017', 'SM9-029': 'SM/SM9/029',
   'PMCG3-022': 'base3_ja-22', 'VS1-041': 'vs1_ja-41', 'VS1-057': 'vs1_ja-57', 'E5-029': 'ecard5_ja-29', 'PCG5-022': 'pcg5_ja-22', 'BW3b-015': 'bw3h_ja-15', 'BW9-013': 'bw9_ja-13', 'XY1b-018': 'xy1y_ja-18',
+  'L1a-021': 'l1hg_ja-21', 'VEND2-0': '617491', 'SIJ-0': '607953', 'MUD-001': '613997', 'DP4-0': '606848', 'DPtP-001': '609054', 'L-P-058': '608597', 'BKR-005': '604690', 'XYF-006': '605374', 'SMH-023': '599238', 'SMI-006': '596676', 'SMK-007': '596575', 'SML-016': '596497', 'SA-005': '596081', 'SGI-001': '593932', 'SI-086': '595621', 'SVD-022': '588907', 'CLL-008': '591882', 'SVI-012': '593374',
   'MC-159': 'mc_ja-159', 'MC-160': 'mc_ja-160', 'M6a-011': 'm6a_ja-11', 'M6a-106': 'm6a_ja-106', 'M-P-002': 'mp_ja-2'
 };
 function jaArt(id, big) {
   const a = JA_ART[id];
+  if (/^\d+$/.test(a || '')) return `https://tcgplayer-cdn.tcgplayer.com/product/${a}_${big ? 'in_1000x1000' : '200w'}.jpg`;
   return !a ? '' : a.includes('/') ? `https://assets.tcgdex.net/ja/${a}/${big ? 'high' : 'low'}.webp` : `https://images.scrydex.com/pokemon/${a}/${big ? 'large' : 'small'}`;
 }
 const JA_DATES = { PMCG3: '1997-06-21', VS1: '2001-07-19', E5: '2002-10-04', PCG5: '2005-06-30', SM1S: '2016-12-09', SM6a: '2018-04-06', SM7a: '2018-08-03', SM9: '2018-12-07', SM11: '2019-05-31', S6H: '2021-04-23', S9: '2022-01-14', S12a: '2022-12-02', SV2a: '2023-06-16', SV3a: '2023-09-22', SV7: '2024-07-19', SV9a: '2025-03-14', 'M-P': '2025-07-28', MC: '2025-12-19', M6a: '2026-09-16' };
@@ -430,6 +432,21 @@ async function fetchCard(key) {
   };
   return addPhoto(item, imageUrl(c, l, true));
 }
+// Kaarten die eerder zonder plaatje zijn toegevoegd, krijgen het alsnog.
+async function fillPhotos() {
+  let n = 0;
+  for (const { id, cardId } of items.filter(i => i.cardId && !i.photo && !i.bare)) {
+    const l = cardId.slice(0, 2), src = l === 'ja' ? jaArt(cardId.slice(3), true) : imageUrl({ id: cardId.slice(3) }, l, true);
+    if (!src) continue;
+    try {
+      const { photo } = await addPhoto({}, src), now = byId(id);
+      if (!photo || !now || now.photo) continue;
+      await write(s => s.put(Object.assign(now, { photo })));
+      n++;
+    } catch (e) { console.error(cardId, e); }
+  }
+  if (n && show.hidden && !arranging && /^#\/(vitrine|map|collectie|wens|bekijk|item)/.test(location.hash)) render();
+}
 async function addPhoto(item, src) {
   if (src) {
     const r = await fetch(src);
@@ -551,11 +568,11 @@ function form(i, startPlace) {
   };
   local(); place();
   ['type', 'place', 'grader', 'grade'].forEach(k => { f.elements[k].onchange = () => { local(); place(); }; });
-  $('#nophoto').onclick = () => { delete draft.photo; delete draft.own; local(); };
+  $('#nophoto').onclick = () => { delete draft.photo; delete draft.own; draft.bare = true; local(); };
   f.querySelectorAll('[type=file]').forEach(el => el.onchange = async () => {
     if (!el.files[0]) return;
     busy = true;
-    try { draft.photo = await shrink(el.files[0]); draft.own = true; local(); }
+    try { draft.photo = await shrink(el.files[0]); draft.own = true; delete draft.bare; local(); }
     catch (e) { toast('Deze foto kan niet worden geopend. Probeer een JPG of PNG.'); }
     busy = false; el.value = '';
   });
@@ -641,6 +658,7 @@ async function restore(file) {
       if (!Object.keys(PLACES).includes(i.place)) i.place = 'opgeborgen';
       if (i.price !== '' && !isFinite(Number(i.price))) i.price = '';
       if (r.example) i.example = true;
+      if (r.bare) i.bare = true;
       if (r.own || (r.photo && !r.cardId)) i.own = true;
       if (/^data:image\/(jpeg|png|webp);base64,/.test(r.photo)) i.photo = await (await fetch(r.photo)).blob();
       list.push(i);
@@ -758,6 +776,7 @@ const EXAMPLES = [
     }
     localStorage.setItem('started', '2');
     render();
+    fillPhotos();
   } catch (e) {
     console.error(e);
     view.innerHTML = empty('De opslag kan niet worden geopend', 'Sluit een eventueel privévenster en open de app opnieuw.');
