@@ -262,13 +262,62 @@ const LANGS = { en: 'Engels', ja: 'Japans', de: 'Duits', fr: 'Frans', it: 'Itali
 // Kaarten waarvan TCGdex geen plaatje heeft
 const SPARE = { 'sm7.5-21': 'sm75/21', 'swsh12.5gg-GG05': 'swsh12pt5gg/GG05', 'swsh4.5sv-SV110': 'swsh45sv/SV110', 'swsh4.5sv-SV111': 'swsh45sv/SV111', '2019sm-5': 'mcd19/5', '2022swsh-6': 'mcd22/6' };
 const JA_SETS = { PMCG3: 'Mystery of the Fossils', VS1: 'Pokémon VS', E5: 'Mysterious Mountains', PCG5: 'Mirage Forest', SM1S: 'Collection Sun', SM6a: 'Dragon Storm', SM7a: 'Thunderclap Spark', SM9: 'Tag Bolt', SM11: 'Miracle Twin', S6H: 'Silver Lance', S9: 'Star Birth', S12a: 'VSTAR Universe', SV2a: 'Pokémon Card 151', SV3a: 'Raging Surf', SV7: 'Stellar Miracle', SV9a: 'Heat Wave Arena', MC: 'Start Deck 100 Battle Collection', M6a: '30th Celebration', 'M-P': 'Mega Promo' };
+// Japanse kaarten die niet in de lijst van TCGdex staan. Gegevens: pokemon-card.com en Bulbapedia.
+// id: [naam, set, nummer, datum, zeldzaamheid, illustrator]
+const JA_EXTRA = {
+  'VEND2-0': ['Lapras', 'Expansion Sheet 2 (Vending)', '', '1998', 'Common', ''],
+  'QSG-0': ['Lapras', 'Quick Starter Gift Set', '', '1998-12-04', '', ''],
+  'SIJ-0': ['Lapras', 'Southern Islands', '', '1999-07-17', '', ''],
+  'MUD-001': ['Lapras ex', 'Mudkip Constructed Starter Deck', '001/019', '2003-01-31', '', ''],
+  'DP4-0': ['Lapras', 'Dawn Dash', '', '2007-10-26', 'Rare', 'Atsuko Nishida'],
+  'DPtP-001': ['Lapras', 'Palkia Half Deck', '001/013', '2008-10-10', '', 'Mitsuhiro Arita'],
+  'L1a-021': ['Lapras', 'HeartGold Collection', '021/070', '2009-10-09', 'Rare', 'Suwama Chiaki'],
+  'L-P-058': ['Lapras', 'L-P Promo', '058/L-P', '2010', 'Promo', 'Masakazu Fukuda'],
+  'BW3b-015': ['Lapras', 'Hail Blizzard', '015/052', '2011-09-16', 'Uncommon', 'Kouki Saitou'],
+  'BKR-005': ['Lapras', 'Reshiram-EX Battle Strength Deck', '005/018', '2011-10-21', '', 'Mizue'],
+  'BW9-013': ['Lapras', 'Megalo Cannon', '013/076', '2013-03-15', 'Common', 'Kouki Saitou'],
+  'XY1b-018': ['Lapras', 'Collection Y', '018/060', '2013-12-13', 'Rare', 'Hitoshi Ariga'],
+  'XYF-006': ['Lapras', 'Golduck BREAK + Palkia-EX Combo Deck', '006/016', '2015-10-09', '', 'kirisAki'],
+  'SMH-023': ['Lapras GX', 'GX Start Deck Water Lapras', '023/131', '2018', '', '5ban Graphics'],
+  'SMI-006': ['Lapras', 'Vaporeon-GX Starter Set', '006/038', '2018-11-23', '', 'Saya Tsuruta'],
+  'SMK-007': ['Lapras', 'Misty Trainer Battle Deck', '007/031', '2019-01-25', '', 'Ken Sugimori'],
+  'SML-016': ['Lapras', 'Family Pokémon Card Game', '016/051', '2019-03-15', '', 'kodama'],
+  'SA-005': ['Lapras', 'V Starter Set Water', '005/023', '2019-11-29', '', 'Kazuma Koda'],
+  'S1W-014': ['Lapras V', 'Sword', '014/060', '2019-12-06', 'Double Rare (RR)', 'Hasuno'],
+  'S1W-015': ['Lapras VMAX', 'Sword', '015/060', '2019-12-06', 'Triple Rare (RRR)', '5ban Graphics'],
+  'S1W-062': ['Lapras V', 'Sword', '062/060', '2019-12-06', 'Super Rare (SR)', '5ban Graphics'],
+  'S1W-069': ['Lapras VMAX', 'Sword', '069/060', '2019-12-06', 'Hyper Rare (HR)', ''],
+  'S4a-031': ['Lapras V', 'Shiny Star V', '031/190', '2020-11-20', 'Double Rare (RR)', 'Hasuno'],
+  'S4a-032': ['Lapras VMAX', 'Shiny Star V', '032/190', '2020-11-20', 'Triple Rare (RRR)', '5ban Graphics'],
+  'S4a-311': ['Lapras V', 'Shiny Star V', '311/190', '2020-11-20', 'Shiny Super Rare (SSR)', '5ban Graphics'],
+  'S4a-312': ['Lapras VMAX', 'Shiny Star V', '312/190', '2020-11-20', 'Shiny Super Rare (SSR)', '5ban Graphics'],
+  'SGI-001': ['Lapras', 'Inteleon VMAX High-Class Deck', '001/022', '2021', '', 'Naoki Saito'],
+  'SI-086': ['Lapras', 'Start Deck 100', '086/414', '2021-12-17', '', 'Naoki Saito'],
+  'S10b-023': ['Lapras', 'Pokémon GO', '023/071', '2022-06-17', 'Rare', 'N-DESIGN Inc.'],
+  'SVD-022': ['Lapras', 'ex Start Deck Water Greninja', '022/139', '2023-07-07', '', 'matazo'],
+  'CLL-008': ['Lapras', 'Pokémon Card Game Classic', '008/032', '2023', '', ''],
+  'SVI-012': ['Lapras', 'Pokémon Card Game Battle Academy', '012/066', '2024-03-08', '', 'rika']
+};
+// Japanse plaatjes die wel bestaan maar niet in de lijst staan: / = TCGdex, anders Scrydex
+const JA_ART = {
+  'S4a-031': 'S/S4a/031', 'S4a-032': 'S/S4a/032', 'S4a-311': 'S/S4a/311', 'S4a-312': 'S/S4a/312',
+  'S1W-014': 'S/S1W/014', 'S1W-015': 'S/S1W/015', 'S1W-062': 'S/S1W/062', 'S1W-069': 'swsh1w_ja-69', 'S10b-023': 'S/S10b/023', 'S6H-018': 'S/S6H/018',
+  'SM11-012': 'SM/SM11/012', 'SM1S-016': 'SM/SM1S/016', 'SM1S-061': 'SM/SM1S/061', 'SM1S-067': 'sm1s_ja-67', 'SM6a-017': 'SM/SM6a/017', 'SM7a-017': 'SM/SM7a/017', 'SM9-029': 'SM/SM9/029',
+  'PMCG3-022': 'base3_ja-22', 'VS1-041': 'vs1_ja-41', 'VS1-057': 'vs1_ja-57', 'E5-029': 'ecard5_ja-29', 'PCG5-022': 'pcg5_ja-22', 'BW3b-015': 'bw3h_ja-15', 'BW9-013': 'bw9_ja-13', 'XY1b-018': 'xy1y_ja-18',
+  'MC-159': 'mc_ja-159', 'MC-160': 'mc_ja-160', 'M6a-011': 'm6a_ja-11', 'M6a-106': 'm6a_ja-106', 'M-P-002': 'mp_ja-2'
+};
+function jaArt(id, big) {
+  const a = JA_ART[id];
+  return !a ? '' : a.includes('/') ? `https://assets.tcgdex.net/ja/${a}/${big ? 'high' : 'low'}.webp` : `https://images.scrydex.com/pokemon/${a}/${big ? 'large' : 'small'}`;
+}
+const JA_DATES = { PMCG3: '1997-06-21', VS1: '2001-07-19', E5: '2002-10-04', PCG5: '2005-06-30', SM1S: '2016-12-09', SM6a: '2018-04-06', SM7a: '2018-08-03', SM9: '2018-12-07', SM11: '2019-05-31', S6H: '2021-04-23', S9: '2022-01-14', S12a: '2022-12-02', SV2a: '2023-06-16', SV3a: '2023-09-22', SV7: '2024-07-19', SV9a: '2025-03-14', 'M-P': '2025-07-28', MC: '2025-12-19', M6a: '2026-09-16' };
 const setName = (l, s) => (l === 'ja' && JA_SETS[s.id]) || s.name;
 const lists = {}, setInfo = {}, picked = new Set();
 let lang = 'en', find = '';
 const getJson = async u => { const r = await fetch(API + u); if (!r.ok) throw new Error(u + ' ' + r.status); return r.json(); };
 const setOf = id => id.slice(0, id.lastIndexOf('-'));
 const imageUrl = (c, l, big) => c.image ? `${c.image}/${big ? 'high' : 'low'}.webp`
-  : l !== 'ja' && SPARE[c.id] ? `https://images.pokemontcg.io/${SPARE[c.id]}${big ? '_hires' : ''}.png` : '';
+  : l === 'ja' ? jaArt(c.id, big) : SPARE[c.id] ? `https://images.pokemontcg.io/${SPARE[c.id]}${big ? '_hires' : ''}.png` : '';
 function cardName(n) {
   if (!/[\u3040-\u30ff]/.test(n)) return n;
   const kind = (n.match(/GX|ex|VMAX|V$/) || [''])[0];
@@ -281,15 +330,20 @@ async function loadList(l) {
   sets.forEach((s, n) => { pos[s.id] = { n, name: setName(l, s) }; });
   dex.concat(named).forEach(c => { all[c.id] = c; });
   // Pokémon Pocket (sets A1, B2a, P-A) is alleen digitaal
+  if (l === 'ja') Object.keys(JA_EXTRA).forEach(id => {
+    const [name, set, num, date] = JA_EXTRA[id];
+    if (!all[id]) all[id] = { id, name, localId: num.split('/')[0], set: { name: set, date } };
+  });
   return lists[l] = Object.values(all).filter(c => !/^([AB]\d|P-[AB]$)/.test(setOf(c.id)))
-    .map(c => ({ ...c, name: cardName(c.name), set: pos[setOf(c.id)] || { n: 999, name: setOf(c.id) } }))
-    .sort((a, b) => a.set.n - b.set.n || String(a.localId).localeCompare(String(b.localId), 'en', { numeric: true }));
+    .map(c => ({ ...c, name: cardName(c.name), set: c.set || pos[setOf(c.id)] || { n: 999, name: setOf(c.id) } }))
+    .map(c => l === 'ja' ? { ...c, date: c.set.date || JA_DATES[setOf(c.id)] || '9999' } : c)
+    .sort((a, b) => (l === 'ja' ? a.date.localeCompare(b.date) || a.set.name.localeCompare(b.set.name) : a.set.n - b.set.n) || String(a.localId).localeCompare(String(b.localId), 'en', { numeric: true }));
 }
 const owned = key => items.filter(i => i.cardId === key);
 async function kaarten() {
   actions('<a class="btn" href="#/nieuw">Zelf toevoegen</a>');
   view.innerHTML = `<div class="head"><h1>Kies je kaarten</h1><p id="have"></p></div>
-    <div class="filters two"><input id="q" type="search" placeholder="Zoek op set of nummer" aria-label="Zoeken" value="${esc(find)}">
+    <div class="filters two"><input id="q" type="search" placeholder="Zoek op naam, set of nummer" aria-label="Zoeken" value="${esc(find)}">
     <select id="lang" aria-label="Taal van de kaart">${Object.keys(LANGS).map(l => `<option value="${l}" ${l === lang ? 'selected' : ''}>${LANGS[l]}</option>`).join('')}</select></div>
     <div id="list"><p>Kaarten ophalen…</p></div>
     <div id="tray" hidden><strong id="n"></strong><button class="btn main" data-to="map">In de map</button><button class="btn main" data-to="graded">Graded, in de vitrine</button><button class="btn" data-to="wens">Verlanglijst</button><button class="btn" data-to="">Wissen</button></div>`;
@@ -305,14 +359,14 @@ async function kaarten() {
       return;
     }
     if (!here() || l !== lang) return;
-    const q = find.trim().toLowerCase();
-    const cards = all.filter(c => !q || `${c.name} ${c.set.name} ${c.localId}`.toLowerCase().includes(q));
+    const words = find.trim().toLowerCase().split(/\s+/);
+    const cards = all.filter(c => { const t = `${c.name} ${c.set.name} ${setOf(c.id)} ${c.localId} ${c.date || ''}`.toLowerCase(); return words.every(w => t.includes(w)); });
     $('#have').textContent = `Je hebt ${all.filter(c => owned(l + ':' + c.id).some(i => i.place !== 'wens')).length} van de ${all.length} ${LANGS[l]}e kaarten in deze lijst`;
     $('#list').innerHTML = cards.length ? `<div class="grid pick">${cards.map(c => {
       const key = l + ':' + c.id, own = owned(key), src = imageUrl(c, l);
       return `<button class="card" data-key="${esc(key)}" aria-pressed="${picked.has(key)}"><span class="pic">${src ? `<img loading="lazy" src="${esc(src)}" alt="">` : '<span class="none">Geen plaatje online</span>'}</span>
-        <span class="txt"><strong>${esc(c.name)}</strong><small>${esc(c.set.name)} ${esc(c.localId)}</small>${own.length ? `<em>${own.length > 1 ? own.length + ' keer in je lijst' : PLACES[own[0].place]}</em>` : ''}</span></button>`;
-    }).join('')}</div><p class="source">Gegevens en plaatjes komen van TCGdex. Staat je kaart er niet bij, gebruik dan "Zelf toevoegen".</p>` : empty('Niets gevonden', 'Probeer een andere set of een ander nummer.');
+        <span class="txt"><strong>${esc(c.name)}</strong><small>${esc(c.set.name)} ${esc(c.localId)}${c.date && c.date !== '9999' ? ', ' + c.date.slice(0, 4) : ''}</small>${own.length ? `<em>${own.length > 1 ? own.length + ' keer in je lijst' : PLACES[own[0].place]}</em>` : ''}</span></button>`;
+    }).join('')}</div><p class="source">Gegevens en plaatjes komen vooral van TCGdex. Staat je kaart er niet bij, gebruik dan "Zelf toevoegen".</p>` : empty('Niets gevonden', 'Probeer een andere set of een ander nummer.');
     $('#list').querySelectorAll('.pick .card').forEach(b => b.onclick = () => {
       const k = b.dataset.key, on = !picked.has(k);
       if (on) picked.add(k); else picked.delete(k);
@@ -358,16 +412,23 @@ async function addCards(keys, to, progress) {
 }
 async function fetchCard(key) {
   const l = key.slice(0, 2), id = key.slice(3);
+  const blank = { id: newId(), type: 'Kaart', shelf: '', lang: LANGS[l], variant: '', state: '', grader: '', grade: '', cert: '', price: '', story: '', cardId: key };
+  if (l === 'ja' && JA_EXTRA[id]) {
+    const [name, set, num, date, rarity, artist] = JA_EXTRA[id];
+    return addPhoto({ ...blank, name, set: `${set} ${num}`.trim(), year: date.slice(0, 4), rarity, artist, sort: `${date}~${num.split('/')[0]}` }, jaArt(id, true));
+  }
   const c = await getJson(`${l}/cards/${encodeURIComponent(id)}`);
   const sk = l + '/sets/' + encodeURIComponent(c.set.id);
   const set = setInfo[sk] = setInfo[sk] || await getJson(sk);
   const v = c.variants || {}, kinds = [v.normal && 'Normaal', v.holo && 'Holo', v.reverse && 'Reverse holo'].filter(Boolean);
   const item = {
-    id: newId(), name: cardName(c.name), type: 'Kaart', shelf: '', set: `${setName(l, set)} ${c.localId}${set.cardCount && set.cardCount.official ? '/' + set.cardCount.official : ''}`,
-    year: (set.releaseDate || '').slice(0, 4), lang: LANGS[l], variant: kinds.length === 1 ? kinds[0] : '', state: '', grader: '', grade: '', cert: '', price: '', story: '',
-    cardId: key, rarity: c.rarity && c.rarity !== 'None' ? c.rarity : '', artist: c.illustrator || '', sort: `${set.releaseDate || '9999'}~${c.localId}`
+    ...blank, name: cardName(c.name), set: `${setName(l, set)} ${c.localId}${set.cardCount && set.cardCount.official ? '/' + set.cardCount.official : ''}`,
+    year: (set.releaseDate || '').slice(0, 4), variant: kinds.length === 1 ? kinds[0] : '',
+    rarity: c.rarity && c.rarity !== 'None' ? c.rarity : '', artist: c.illustrator || '', sort: `${set.releaseDate || '9999'}~${c.localId}`
   };
-  const src = imageUrl(c, l, true);
+  return addPhoto(item, imageUrl(c, l, true));
+}
+async function addPhoto(item, src) {
   if (src) {
     const r = await fetch(src);
     if (r.ok) { const b = await r.blob(); item.photo = b.size > 300000 ? await shrink(b) : b; }
