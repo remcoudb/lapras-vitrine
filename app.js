@@ -102,7 +102,7 @@ function picture(i) {
 // Grote kaart die kantelt en glanst onder je vinger.
 function bigPicture(i) {
   if (i.type !== 'Kaart' || i.own || !i.photo) return picture(i);
-  const foil = /holo|reverse/i.test(i.variant || '');
+  const foil = /holo|reverse/i.test(i.variant || '') || /\((RR|RRR|SR|HR|SSR|AR)\)|holo|ultra|secret|rainbow/i.test(i.rarity || '');
   return `<div class="pic"><div class="tilt ${isSlab(i) ? 'slabbed' : ''} ${foil ? 'foil' : ''}">${isSlab(i) ? slab(i) : `<img src="${photoUrl(i)}" alt="${esc(i.name)}">`}<i></i></div></div>`;
 }
 function tilt() {
@@ -311,6 +311,8 @@ function jaArt(id, big) {
   return !a ? '' : a.includes('/') ? `https://assets.tcgdex.net/ja/${a}/${big ? 'high' : 'low'}.webp` : `https://images.scrydex.com/pokemon/${a}/${big ? 'large' : 'small'}`;
 }
 const JA_DATES = { PMCG3: '1997-06-21', VS1: '2001-07-19', E5: '2002-10-04', PCG5: '2005-06-30', SM1S: '2016-12-09', SM6a: '2018-04-06', SM7a: '2018-08-03', SM9: '2018-12-07', SM11: '2019-05-31', S6H: '2021-04-23', S9: '2022-01-14', S12a: '2022-12-02', SV2a: '2023-06-16', SV3a: '2023-09-22', SV7: '2024-07-19', SV9a: '2025-03-14', 'M-P': '2025-07-28', MC: '2025-12-19', M6a: '2026-09-16' };
+// Zeldzaamheid die TCGdex bij Japanse kaarten niet geeft
+const JA_RARITY = { 'SV7-019': 'Double Rare (RR)', 'SV7-117': 'Super Rare (SR)', 'SM1S-016': 'Double Rare (RR)', 'SM1S-061': 'Super Rare (SR)', 'SM1S-067': 'Hyper Rare (HR)', 'SV9a-072': 'Art Rare (AR)', 'S12a-177': 'Art Rare (AR)', 'M6a-106': 'Art Rare (AR)' };
 const setName = (l, s) => (l === 'ja' && JA_SETS[s.id]) || s.name;
 const lists = {}, setInfo = {}, picked = new Set();
 let lang = 'en', find = '';
@@ -325,7 +327,7 @@ function cardName(n) {
 }
 async function loadList(l) {
   if (lists[l]) return lists[l];
-  const [dex, named, sets] = await Promise.all([getJson(l + '/cards?dexId=131'), getJson(l + '/cards?name=lapras'), getJson(l + '/sets')]);
+  const [dex, named, sets] = await Promise.all([getJson(l + '/cards?dexId=131'), getJson(l + '/cards?name=' + encodeURIComponent({ ja: 'ラプラス', fr: 'Lokhlass' }[l] || 'lapras')), getJson(l + '/sets')]);
   const pos = {}, all = {};
   sets.forEach((s, n) => { pos[s.id] = { n, name: setName(l, s) }; });
   dex.concat(named).forEach(c => { all[c.id] = c; });
@@ -365,7 +367,7 @@ async function kaarten() {
     $('#list').innerHTML = cards.length ? `<div class="grid pick">${cards.map(c => {
       const key = l + ':' + c.id, own = owned(key), src = imageUrl(c, l);
       return `<button class="card" data-key="${esc(key)}" aria-pressed="${picked.has(key)}"><span class="pic">${src ? `<img loading="lazy" src="${esc(src)}" alt="">` : '<span class="none">Geen plaatje online</span>'}</span>
-        <span class="txt"><strong>${esc(c.name)}</strong><small>${esc(c.set.name)} ${esc(c.localId)}${c.date && c.date !== '9999' ? ', ' + c.date.slice(0, 4) : ''}</small>${own.length ? `<em>${own.length > 1 ? own.length + ' keer in je lijst' : PLACES[own[0].place]}</em>` : ''}</span></button>`;
+        <span class="txt"><strong>${esc(c.name)}</strong><small>${esc(`${c.set.name} ${c.localId}`.trim())}${c.date && c.date !== '9999' ? ', ' + c.date.slice(0, 4) : ''}</small>${own.length ? `<em>${own.length > 1 ? own.length + ' keer in je lijst' : PLACES[own[0].place]}</em>` : ''}</span></button>`;
     }).join('')}</div><p class="source">Gegevens en plaatjes komen vooral van TCGdex. Staat je kaart er niet bij, gebruik dan "Zelf toevoegen".</p>` : empty('Niets gevonden', 'Probeer een andere set of een ander nummer.');
     $('#list').querySelectorAll('.pick .card').forEach(b => b.onclick = () => {
       const k = b.dataset.key, on = !picked.has(k);
@@ -423,8 +425,8 @@ async function fetchCard(key) {
   const v = c.variants || {}, kinds = [v.normal && 'Normaal', v.holo && 'Holo', v.reverse && 'Reverse holo'].filter(Boolean);
   const item = {
     ...blank, name: cardName(c.name), set: `${setName(l, set)} ${c.localId}${set.cardCount && set.cardCount.official ? '/' + set.cardCount.official : ''}`,
-    year: (set.releaseDate || '').slice(0, 4), variant: kinds.length === 1 ? kinds[0] : '',
-    rarity: c.rarity && c.rarity !== 'None' ? c.rarity : '', artist: c.illustrator || '', sort: `${set.releaseDate || '9999'}~${c.localId}`
+    year: (set.releaseDate || '').slice(0, 4), variant: kinds.length === 1 && !(l === 'ja' && v.normal) ? kinds[0] : '',
+    rarity: l === 'ja' && JA_RARITY[id] ? JA_RARITY[id] : c.rarity && c.rarity !== 'None' ? c.rarity : '', artist: c.illustrator || '', sort: `${set.releaseDate || '9999'}~${c.localId}`
   };
   return addPhoto(item, imageUrl(c, l, true));
 }
