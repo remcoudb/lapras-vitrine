@@ -3,9 +3,9 @@ const TYPES = ['Kaart', 'Knuffel', 'Figuur', 'Overig'];
 const GRADERS = ['PSA', 'BGS', 'CGC', 'ACE', 'TAG', 'PCA', 'Anders'];
 const GRADES = ['10', '9.5', '9', '8.5', '8', '7.5', '7', '6.5', '6', '5.5', '5', '4', '3', '2', '1'];
 const PLACES = { vitrine: 'In de vitrine', map: 'In de map', opgeborgen: 'Opgeborgen', wens: 'Verlanglijst' };
-const FIELDS = ['name', 'type', 'place', 'shelf', 'set', 'year', 'lang', 'variant', 'state', 'grader', 'grade', 'cert', 'price', 'story'];
+const FIELDS = ['name', 'type', 'place', 'shelf', 'set', 'year', 'lang', 'variant', 'state', 'grader', 'grade', 'cert', 'price', 'value', 'story'];
 // Komt mee met een online gekozen kaart, niet te bewerken in het formulier.
-const EXTRA = ['cardId', 'rarity', 'artist', 'sort', 'pos'];
+const EXTRA = ['cardId', 'rarity', 'artist', 'sort', 'pos', 'valued'];
 
 /* ---------- Opslag (IndexedDB, alleen op dit apparaat) ---------- */
 const dbReady = new Promise((ok, fail) => {
@@ -46,6 +46,12 @@ const view = $('#view');
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const euro = n => Number(n).toLocaleString('nl-NL', { style: 'currency', currency: 'EUR' });
 const gradeText = i => i.grader ? `${i.grader === 'Anders' ? 'Graded' : i.grader} ${i.grade || ''}`.trim() : '';
+const hasValue = i => i.value != null && i.value !== '' && isFinite(Number(i.value));
+const money = n => Number(n).toLocaleString('nl-NL', { style: 'currency', currency: 'EUR', minimumFractionDigits: Number(n) % 1 ? 2 : 0, maximumFractionDigits: 2 });
+const today = () => new Date().toLocaleDateString('sv');
+const showDate = d => new Date(d + 'T12:00').toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' });
+// In de vitrine, map en diavoorstelling alleen als dat bij Instellingen aanstaat
+const worth = i => hasValue(i) && i.place !== 'wens' && pref('worth') === '1' ? money(i.value) : '';
 const sub = i => i.type === 'Kaart' ? [gradeText(i), i.set, i.year].filter(Boolean).join(', ') : [i.type, i.set, i.year].filter(Boolean).join(', ');
 let toastTimer;
 function toast(t) {
@@ -151,7 +157,7 @@ function vitrine() {
   const names = Object.keys(shelves).sort((a, b) => a.localeCompare(b, 'nl', { numeric: true }));
   view.innerHTML = `<div class="sea"><div><h1>Mijn Lapras-vitrine</h1><p>${list.length} ${list.length === 1 ? 'stuk' : 'stukken'} te zien. ${arranging ? 'Sleep een stuk naar een andere plek of plank.' : 'Tik op een Lapras voor het verhaal.'}</p></div>${wave('far')}<svg class="swim" viewBox="0 0 200 180" aria-hidden="true">${LAPRAS}</svg>${wave('near')}</div>` +
     (list.length ? names.map(n => `<section class="shelf"><h2>${esc(n)}</h2><div class="row" data-shelf="${esc(shelves[n][0].shelf || '')}">${shelves[n].map(i =>
-      `<a class="piece" data-id="${i.id}" draggable="false" href="#/bekijk/${i.id}">${picture(i)}<div class="txt"><strong>${esc(i.name)}</strong><small>${esc(sub(i))}</small></div></a>`).join('')}</div></section>`).join('')
+      `<a class="piece" data-id="${i.id}" draggable="false" href="#/bekijk/${i.id}">${picture(i)}<div class="txt"><strong>${esc(i.name)}</strong><small>${esc(sub(i))}</small>${worth(i) ? `<span class="worth">${worth(i)}</span>` : ''}</div></a>`).join('')}</div></section>`).join('')
       : empty('De vitrine is nog leeg', 'Voeg een Lapras toe en kies "In de vitrine" als plek.', '<div class="btns"><a class="btn" href="#/kaarten">Kaarten kiezen</a><a class="btn" href="#/nieuw">Zelf toevoegen</a></div>')) +
     `<div class="facts"><span><b>Lapras</b> is Pokémon nummer <b>131</b></span><span>Type <b>Water en IJs</b></span><span>Lengte <b>2,5 m</b></span><span>Gewicht <b>220 kg</b></span></div>`;
   view.classList.toggle('arrange', arranging);
@@ -436,9 +442,10 @@ async function fetchCard(key) {
 async function fillPhotos() {
   let n = 0;
   for (const { id, cardId } of items.filter(i => i.cardId && !i.photo && !i.bare)) {
-    const l = cardId.slice(0, 2), src = l === 'ja' ? jaArt(cardId.slice(3), true) : imageUrl({ id: cardId.slice(3) }, l, true);
-    if (!src) continue;
+    const l = cardId.slice(0, 2), cid = cardId.slice(3);
     try {
+      const src = imageUrl({ id: cid }, l, true) || (l === 'ja' && JA_EXTRA[cid] ? '' : imageUrl(await getJson(`${l}/cards/${encodeURIComponent(cid)}`), l, true));
+      if (!src) continue;
       const { photo } = await addPhoto({}, src), now = byId(id);
       if (!photo || !now || now.photo) continue;
       await write(s => s.put(Object.assign(now, { photo })));
@@ -479,22 +486,54 @@ function cijfers() {
   });
 }
 
+/* Waardes van graded kaarten bijwerken */
+const graded = () => items.filter(i => i.type === 'Kaart' && i.grader && i.place !== 'wens');
+function searchFor(i) {
+  const num = (String(i.set || '').match(/\S*\d\S*\/\S+$/) || [''])[0];
+  const lang = i.lang === 'Japans' ? 'Japanese' : '';
+  const base = [i.name, num || i.set, lang].filter(Boolean).join(' ');
+  return {
+    ebay: 'https://www.ebay.nl/sch/i.html?LH_Sold=1&LH_Complete=1&_nkw=' + encodeURIComponent([i.grader === 'Anders' ? '' : i.grader, i.grade, base].filter(Boolean).join(' ')),
+    chart: 'https://www.pricecharting.com/search-products?type=prices&q=' + encodeURIComponent([i.name, num ? num.split('/')[0].replace(/^0+/, '') : i.set, lang].filter(Boolean).join(' '))
+  };
+}
+function waardes() {
+  const l = graded();
+  actions('<a class="btn" href="#/collectie">Terug</a>');
+  if (!l.length) { view.innerHTML = empty('Je hebt nog geen graded kaarten', 'Voeg ze toe via "Kaarten kiezen".', '<a class="btn" href="#/kaarten">Kaarten kiezen</a>'); return; }
+  view.innerHTML = `<div class="head"><h1>Waardes bijwerken</h1><p>Bekijk recente verkopen en vul in wat je kaart nu waard is.</p></div>
+    <form class="grades worths">${l.map(i => { const s = searchFor(i); return `<fieldset data-id="${i.id}"><legend>${esc(i.name)}, ${esc([i.set, gradeText(i)].filter(Boolean).join(', '))}</legend>${picture({ ...i, grader: '' })}
+      <div class="look"><a class="btn" target="_blank" rel="noopener noreferrer" href="${esc(s.ebay)}">Verkocht op eBay</a><a class="btn" target="_blank" rel="noopener noreferrer" href="${esc(s.chart)}">PriceCharting</a></div>
+      <label>Waarde in euro<input name="value" type="number" min="0" step="0.01" inputmode="decimal" value="${esc(i.value)}"><small>${i.valued ? 'Ingevuld op ' + showDate(i.valued) : 'Nog niet ingevuld'}</small></label></fieldset>`; }).join('')}<button class="btn main">Opslaan</button></form>`;
+  // Direct bewaren per kaart: tijdens het opzoeken kan Android de app op de achtergrond sluiten
+  const store = guard(async f => {
+    const i = byId(f.dataset.id), el = f.querySelector('input'), v = el.value.trim();
+    if (!i || !el.checkValidity() || v === String(i.value == null ? '' : i.value)) return;
+    await write(s => s.put(Object.assign(i, { value: v, valued: v ? today() : '' })));
+    f.querySelector('small').textContent = v ? 'Ingevuld op ' + showDate(i.valued) : 'Nog niet ingevuld';
+  });
+  const sets = [...view.querySelectorAll('fieldset')];
+  sets.forEach(f => { f.querySelector('input').onchange = () => store(f); });
+  $('form').onsubmit = async e => { e.preventDefault(); for (const f of sets) await store(f); toast('Opgeslagen'); go('#/collectie'); };
+}
+
 const filter = { q: '', type: '', place: '' };
 function collectie(wens) {
   const base = items.filter(i => (i.place === 'wens') === wens);
   actions(`<a class="btn" href="#/nieuw${wens ? '/wens' : ''}">Zelf toevoegen</a><a class="btn main" href="#/kaarten">Kaarten kiezen</a>`);
   const todo = wens ? 0 : ungraded().length;
+  const total = base.reduce((s, i) => s + (hasValue(i) ? Number(i.value) : 0), 0);
   const spent = base.reduce((s, i) => s + (Number(i.price) || 0), 0);
-  view.innerHTML = `<div class="head"><h1>${wens ? 'Verlanglijst' : 'Collectie'}</h1><p>${base.length} ${base.length === 1 ? 'stuk' : 'stukken'}${spent ? `, samen ${euro(spent)}` : ''}</p></div>` +
+  view.innerHTML = `<div class="head"><h1>${wens ? 'Verlanglijst' : 'Collectie'}</h1><p>${base.length} ${base.length === 1 ? 'stuk' : 'stukken'}${spent ? `, ${wens ? 'richtprijs' : 'aankoop'} samen ${euro(spent)}` : ''}</p></div>` +
     (wens ? '' : `<div class="filters"><input id="q" type="search" placeholder="Zoek op naam, set of verhaal" aria-label="Zoeken" value="${esc(filter.q)}">
       <select id="ft" aria-label="Type"><option value="">Alle types</option>${TYPES.map(t => `<option ${filter.type === t ? 'selected' : ''}>${t}</option>`).join('')}</select>
       <select id="fp" aria-label="Plek"><option value="">Alle plekken</option>${['vitrine', 'map', 'opgeborgen'].map(p => `<option value="${p}" ${filter.place === p ? 'selected' : ''}>${PLACES[p]}</option>`).join('')}</select></div>`) +
-    (todo ? `<p class="todo">${todo} graded ${todo === 1 ? 'kaart heeft' : 'kaarten hebben'} nog geen cijfer. <a href="#/cijfers">Cijfers invullen</a></p>` : '') + `<div id="list"></div>`;
+    (todo ? `<p class="todo">${todo} graded ${todo === 1 ? 'kaart heeft' : 'kaarten hebben'} nog geen cijfer. <a href="#/cijfers">Cijfers invullen</a></p>` : '') + (!wens && graded().length ? `<p class="todo">${total ? `Waarde van je collectie: <b>${money(total)}</b>. ` : ''}<a href="#/waardes">Waardes van graded kaarten bijwerken</a></p>` : '') + `<div id="list"></div>`;
   const draw = () => {
     const q = filter.q.trim().toLowerCase();
     const l = wens ? base : base.filter(i => (!filter.type || i.type === filter.type) && (!filter.place || i.place === filter.place) &&
       (!q || [i.name, i.set, i.story, i.year, i.lang, i.shelf, gradeText(i), i.artist].join(' ').toLowerCase().includes(q)));
-    $('#list').innerHTML = l.length ? `<div class="grid">${l.map(i => `<a class="card" href="#/item/${i.id}">${picture(i)}<div class="txt"><strong>${esc(i.name)}</strong><small>${esc(sub(i))}</small><small>${wens ? (i.price !== '' && i.price != null ? 'Richtprijs ' + euro(i.price) : '') : PLACES[i.place] + (i.place === 'vitrine' && i.shelf ? ', ' + esc(i.shelf) : '')}</small></div></a>`).join('')}</div>`
+    $('#list').innerHTML = l.length ? `<div class="grid">${l.map(i => `<a class="card" href="#/item/${i.id}">${picture(i)}<div class="txt"><strong>${esc(i.name)}</strong><small>${esc(sub(i))}</small><small>${wens ? (i.price !== '' && i.price != null ? 'Richtprijs ' + euro(i.price) : '') : PLACES[i.place] + (i.place === 'vitrine' && i.shelf ? ', ' + esc(i.shelf) : '')}</small>${!wens && hasValue(i) ? `<small><b>${money(i.value)}</b></small>` : ''}</div></a>`).join('')}</div>`
       : base.length ? empty('Niets gevonden', 'Pas je zoekwoord of filters aan.')
       : wens ? empty('Je verlanglijst is leeg', 'Zet hier de Laprassen op die je nog zoekt.')
       : empty('Je collectie is nog leeg', 'Begin met "Kaarten kiezen" en vink aan wat je hebt.');
@@ -511,6 +550,7 @@ function collectie(wens) {
 function detail(i, visitor) {
   actions(`<a class="btn" href="#/${visitor ? (i.place === 'map' ? 'map' : 'vitrine') : i.place === 'wens' ? 'wens' : 'collectie'}">Terug</a>`);
   const rows = [['Type', i.type], ['Set of merk', i.set], ['Jaar', i.year], ['Taal', i.lang], ['Uitvoering', i.variant], ['Zeldzaamheid', i.rarity], ['Illustrator', i.artist], ['Graded', gradeText(i)], ['Staat', i.state]];
+  if (hasValue(i) && i.place !== 'wens' && (!visitor || worth(i))) rows.push(['Waarde', money(i.value) + (i.valued ? ` (${showDate(i.valued)})` : '')]);
   if (!visitor) rows.push(['Certificaat', i.cert], ['Plek', PLACES[i.place] + (i.place === 'vitrine' && i.shelf ? ', ' + i.shelf : '')],
     [i.place === 'wens' ? 'Richtprijs' : 'Aankoopprijs', i.price !== '' && i.price != null ? euro(i.price) : '']);
   view.innerHTML = `<article class="detail">${bigPicture(i)}<div><h1>${esc(i.name)}</h1>${i.story ? `<p class="story">${esc(i.story)}</p>` : ''}
@@ -551,7 +591,7 @@ function form(i, startPlace) {
     <label class="c">Graded door<select name="grader"><option value="">Niet graded</option>${options(GRADERS, i.grader)}</select></label>
     <label class="c g">Cijfer<select name="grade"><option value="">Kies</option>${options(GRADES, i.grade)}</select></label>
     <label class="c g">Certificaatnummer<input name="cert" inputmode="numeric" value="${esc(i.cert)}"></label>
-    ${inp('state', 'Staat', 'placeholder="Bijvoorbeeld Near Mint"')}${inp('price', 'Prijs in euro', 'type="number" min="0" step="0.01" inputmode="decimal"')}
+    ${inp('state', 'Staat', 'placeholder="Bijvoorbeeld Near Mint"')}${inp('price', 'Aankoopprijs in euro', 'type="number" min="0" step="0.01" inputmode="decimal"')}${inp('value', 'Waarde nu in euro', 'type="number" min="0" step="0.01" inputmode="decimal"')}
     <label class="wide">Verhaal<textarea name="story" placeholder="Waar komt deze Lapras vandaan? Bezoekers lezen dit bij de vitrine.">${esc(i.story)}</textarea></label>
     <div class="wide"><button class="btn main">Opslaan</button></div></div></form>`;
   const f = $('form'), draft = { ...i, id: i.id || newId() };
@@ -581,6 +621,7 @@ function form(i, startPlace) {
     if (busy) return toast('De foto wordt nog verwerkt, een moment');
     FIELDS.forEach(k => { draft[k] = f.elements[k].value.trim(); });
     if (!draft.name) { f.elements.name.value = ''; return f.reportValidity(); }
+    if (draft.value !== String(i.value == null ? '' : i.value)) draft.valued = draft.value ? today() : '';
     if (draft.type !== 'Kaart') ['variant', 'grader', 'grade', 'cert'].forEach(k => { draft[k] = ''; });
     if (!draft.grader) draft.grade = draft.cert = '';
     if (draft.shelf !== (i.shelf || '') || draft.place !== i.place) delete draft.pos;
@@ -616,11 +657,14 @@ function instellingen() {
   <section class="setting"><h2>Diavoorstelling</h2><p>Start vanzelf als niemand de vitrine aanraakt.</p>
     <label>Starten na<select id="idle">${opt(30, pref('idle'), '30 seconden')}${opt(60, pref('idle'), '1 minuut')}${opt(300, pref('idle'), '5 minuten')}${opt(0, pref('idle'), 'Nooit vanzelf')}</select></label><br>
     <label>Volgende Lapras na<select id="pace">${opt(8, pref('pace'), '8 seconden')}${opt(12, pref('pace'), '12 seconden')}${opt(20, pref('pace'), '20 seconden')}</select></label></section>
+  <section class="setting"><h2>Waarde</h2><p>Bezoekers zien de waarde bij je stukken in de vitrine, de map en de diavoorstelling. Je aankoopprijs zien ze nooit.</p>
+    <label>Waarde tonen<select id="worth">${opt(1, pref('worth'), 'Ja, aan iedereen')}${opt(0, pref('worth'), 'Nee, alleen in de collectie')}</select></label></section>
   <section class="setting"><h2>Back-up</h2><p>Je collectie staat alleen op dit apparaat. Bewaar regelmatig een back-up op een andere plek. Foto's zitten erin.</p>
     <div class="btns"><button class="btn main" id="exp">Back-up maken</button><button class="btn" id="imp">Back-up terugzetten</button><input type="file" id="file" accept=".json,application/json" hidden></div></section>
   ${ex ? `<section class="setting"><h2>Voorbeelden</h2><p>Er staan ${ex} voorbeelden in de app. Je eigen stukken blijven staan. Voorbeelden die je hebt bewerkt ook.</p><button class="btn danger" id="noex">Voorbeelden verwijderen</button></section>` : ''}`;
   $('#idle').onchange = e => localStorage.setItem('idle', e.target.value);
   $('#pace').onchange = e => localStorage.setItem('pace', e.target.value);
+  $('#worth').onchange = e => localStorage.setItem('worth', e.target.value);
   $('#exp').onclick = guard(backup);
   $('#imp').onclick = () => $('#file').click();
   $('#file').onchange = async e => { const f = e.target.files[0]; if (f) { await restore(f); render(); } };
@@ -629,7 +673,7 @@ function instellingen() {
     await refresh(); toast('Voorbeelden verwijderd'); render();
   });
 }
-const pref = k => localStorage.getItem(k) || { idle: '60', pace: '12' }[k];
+const pref = k => localStorage.getItem(k) || { idle: '60', pace: '12', worth: '1' }[k];
 
 /* ---------- Back-up ---------- */
 const toData = b => new Promise((ok, fail) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => fail(r.error); r.readAsDataURL(b); });
@@ -657,6 +701,8 @@ async function restore(file) {
       if (!TYPES.includes(i.type)) i.type = 'Overig';
       if (!Object.keys(PLACES).includes(i.place)) i.place = 'opgeborgen';
       if (i.price !== '' && !isFinite(Number(i.price))) i.price = '';
+      if (!hasValue(i)) i.value = '';
+      if (!/^\d{4}-\d\d-\d\d$/.test(i.valued)) i.valued = '';
       if (r.example) i.example = true;
       if (r.bare) i.bare = true;
       if (r.own || (r.photo && !r.cardId)) i.own = true;
@@ -681,7 +727,7 @@ function startShow() {
   show.focus();
   const next = () => {
     const i = l[n++ % l.length];
-    show.innerHTML = `<div class="slide">${bigPicture(i)}<div><h1>${esc(i.name)}</h1><p class="sub">${esc(sub(i))}</p><p class="story">${esc(i.story || (i.artist ? 'Illustratie van ' + i.artist : ''))}</p></div></div>${wave('far')}${wave('near')}`;
+    show.innerHTML = `<div class="slide">${bigPicture(i)}<div><h1>${esc(i.name)}</h1><p class="sub">${esc(sub(i))}</p>${worth(i) ? `<p class="worth">${worth(i)}</p>` : ''}<p class="story">${esc(i.story || (i.artist ? 'Illustratie van ' + i.artist : ''))}</p></div></div>${wave('far')}${wave('near')}`;
     slideTimer = setTimeout(next, Number(pref('pace')) * 1000);
   };
   clearTimeout(slideTimer); next();
@@ -742,6 +788,7 @@ function render() {
   else if (page === 'map') map();
   else if (page === 'kaarten') kaarten();
   else if (page === 'cijfers') cijfers();
+  else if (page === 'waardes') waardes();
   else if (page === 'collectie') collectie(false);
   else if (page === 'wens') collectie(true);
   else if (page === 'instellingen') instellingen();
